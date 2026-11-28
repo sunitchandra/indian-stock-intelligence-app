@@ -16,6 +16,20 @@ class KiteConfigurationError(RuntimeError):
     pass
 
 
+def raise_kite_error(response: requests.Response, operation: str) -> None:
+    """Raise a safe, actionable Kite error without ever including credentials."""
+    if response.ok:
+        return
+    try:
+        payload = response.json()
+        error_type = payload.get("error_type", "HTTPError")
+        message = payload.get("message", "Kite rejected the request.")
+    except ValueError:
+        error_type = "HTTPError"
+        message = response.reason or "Kite rejected the request."
+    raise KiteConfigurationError(f"{operation}: {error_type}: {message}")
+
+
 class KiteAuthenticationClient:
     """Small client for Kite's authentication endpoints.
 
@@ -79,7 +93,7 @@ class KiteAuthenticationClient:
             },
             timeout=60,
         )
-        response.raise_for_status()
+        raise_kite_error(response, "Kite instrument master request failed")
         return response.content.decode("utf-8-sig")
 
     def historical_candles(
@@ -93,11 +107,26 @@ class KiteAuthenticationClient:
             params={"from": f"{from_date} 00:00:00", "to": f"{to_date} 23:59:59"},
             timeout=60,
         )
-        response.raise_for_status()
+        raise_kite_error(response, "Kite historical-data request failed")
         payload = response.json()
         if payload.get("status") != "success":
             raise KiteConfigurationError("Kite did not return historical candles.")
         return payload.get("data", {}).get("candles", [])
+
+    def quotes(self, instruments: list[str]) -> dict[str, dict[str, Any]]:
+        if not self.access_token:
+            raise KiteConfigurationError("Kite access token is unavailable.")
+        response = requests.get(
+            f"{self.api_base_url}/quote",
+            headers={"X-Kite-Version": "3", "Authorization": f"token {self.api_key}:{self.access_token}"},
+            params=[("i", instrument) for instrument in instruments],
+            timeout=30,
+        )
+        raise_kite_error(response, "Kite quote request failed")
+        payload = response.json()
+        if payload.get("status") != "success":
+            raise KiteConfigurationError("Kite quote request did not succeed.")
+        return payload.get("data", {})
 
 
 def ensure_kite_configured(settings: Settings) -> None:

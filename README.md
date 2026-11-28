@@ -171,6 +171,42 @@ later runs the endpoint starts one day after the latest stored candle. Use
 Every run is retained at `GET /api/v1/historical/ingestion-runs`; invalid candles
 are rejected and counted rather than stored.
 
+## 10. Quote refresh and cache (Milestone 2)
+
+Apply the latest migration and install the updated dependencies. Redis is optional:
+when it is unavailable, quotes still persist in PostgreSQL but are not cached.
+
+```powershell
+pip install -r requirements.txt
+alembic upgrade head
+```
+
+Refresh up to 500 active instruments in one request, using their internal IDs:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/quotes/refresh" -ContentType "application/json" -Body '{"instrument_ids":[1,2]}'
+```
+
+Read the latest cache-or-database snapshots with:
+
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/quotes?instrument_ids=1,2"
+```
+
+## 11. Data quality checks (Milestone 2)
+
+Run validation after a historical import:
+
+```powershell
+alembic upgrade head
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/data-quality/daily/1/validate"
+```
+
+The validator persists open findings for missing weekday candles, unexpected daily
+timestamps, invalid OHLC relationships, and invalid numeric values. List findings
+with `GET /api/v1/data-quality/issues?instrument_id=1`. Weekday gaps are warnings
+until the exchange holiday calendar is added in Step 2.6.
+
 ## Notes
 - Never commit `.env`, API keys, Zerodha tokens, or passwords.
 - This milestone contains no broker integration and makes no trading recommendations.

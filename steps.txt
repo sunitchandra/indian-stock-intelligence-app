@@ -1,0 +1,65 @@
+We’ll start Milestone 2 with a secure, manual Kite login flow. The existing project already has the Kite SDK installed; it needs configuration, routes, database models, services, migrations, and tests.
+
+### Step 1 — You create/configure the Kite Connect app
+
+1. Log in to the [Kite Connect developer console](https://developers.kite.trade/).
+2. Create or open your app and obtain its API key and API secret.
+3. Set its redirect URL to:
+
+   `http://127.0.0.1:8000/api/v1/kite/callback`
+
+4. Keep the API secret private. Add it only to your local `backend/.env`; do not send it in chat or commit it.
+
+The login is intentionally manual: you log into Zerodha and approve access in a browser. Kite redirects back with a short-lived `request_token`; the backend exchanges it securely for an access token. Access tokens expire at 6:00 AM the next day, so this authorization must be repeated on each trading day. [Kite authentication documentation](https://kite.trade/docs/connect/v3/user/)
+
+### Step 2 — I implement Kite authentication
+
+I will add:
+
+- `KITE_API_KEY`, `KITE_API_SECRET`, and callback settings to the typed backend configuration and `.env.example`
+- a “start Kite login” endpoint
+- a callback endpoint that exchanges the request token server-side
+- encrypted-or-local development storage for the session metadata, without returning secrets to the frontend
+- a profile/connection verification endpoint
+- handling for expired/invalid tokens and a daily re-authentication status
+- automated tests with the Kite API mocked—no real credentials needed for tests
+
+Success condition: after your manual login, the API verifies your Kite profile and reports an active authenticated session.
+
+### Step 3 — Instrument master
+
+After authentication works, we’ll add an `instruments` table and importer for NSE and BSE cash equities. It will retain Kite’s instrument token, exchange, trading symbol, ISIN, segment, tick size, lot size, active status, and sync timestamps.
+
+The importer will be idempotent: a repeat sync updates changed records rather than creating duplicates. We’ll expose APIs to list/search eligible instruments.
+
+### Step 4 — Historical daily OHLCV
+
+We’ll add a candle table with a uniqueness constraint on `(instrument_id, interval, timestamp)`, then build a backfill/incremental sync service.
+
+It will:
+
+- request daily candles in API-safe ranges
+- validate OHLC relationships, positive volume, timestamps, and duplicates
+- upsert rather than duplicate
+- record sync status, missing ranges, errors, and retry information
+
+### Step 5 — Periodic quotes and Redis
+
+We’ll add a market quote snapshot/cache layer for a selected watchlist or eligible universe—not indiscriminate polling. During valid market sessions, a scheduler refreshes quotes every 15–30 minutes and Redis caches the most recent values.
+
+### Step 6 — Market calendar and operational checks
+
+We’ll create a market-session service for NSE/BSE trading days, weekends, holidays, and configured session times. Every scheduled job will check it before calling Kite. This prevents wasted requests and makes data gaps explainable.
+
+### Step 7 — Verification before Milestone 3
+
+We finish Milestone 2 only when:
+
+- Kite login/profile verification succeeds
+- NSE/BSE instruments import without duplicates
+- historical daily candles are stored and incrementally updated
+- invalid/missing data is logged and rejected appropriately
+- quote updates obey market sessions
+- migrations and automated tests pass
+
+Your immediate action is Step 1: create the Kite app and set the callback URL. Once that is done, tell me “Kite app ready”—without sharing the secret—and I’ll implement Step 2.

@@ -44,3 +44,23 @@ inactive rather than deleting historical references.
 
 Candles are unique by instrument, interval, and timestamp. The importer validates
 timestamps, non-negative volume, and OHLC relationships before upserting records.
+
+## Periodic quote primitives
+
+- `POST /api/v1/quotes/refresh`: retrieves up to 500 full Kite quotes, validates
+  them, persists a timestamped snapshot, and updates Redis when it is available.
+- `GET /api/v1/quotes?instrument_ids=1,2`: reads the current Redis cache first,
+  then falls back to the latest persisted snapshot.
+
+Market-calendar-aware scheduling is deliberately deferred to Step 2.6; it prevents
+scheduled requests outside valid NSE/BSE trading sessions.
+
+## Data quality
+
+- `POST /api/v1/data-quality/daily/{instrument_id}/validate`: validates stored
+  daily candles and upserts persistent findings.
+- `GET /api/v1/data-quality/issues`: lists open or resolved findings.
+
+The database uniqueness constraint protects against duplicate stored candles. The
+validator detects invalid values and potential weekday gaps; holiday-aware gap
+classification is added with the market calendar in Step 2.6.

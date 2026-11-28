@@ -1,17 +1,28 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.health import router as health_router
 from app.api.v1.router import router as v1_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.services.market_scheduler import start_market_scheduler, stop_market_scheduler
 
 settings = get_settings()
 configure_logging()
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    start_market_scheduler()
+    yield
+    stop_market_scheduler()
+
 
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
     description="Foundation API for the Indian Stock Intelligence platform.",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
