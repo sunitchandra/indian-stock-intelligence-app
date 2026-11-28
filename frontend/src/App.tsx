@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Activity, BarChart3, Bell, BriefcaseBusiness, Database, LayoutDashboard, Moon, RefreshCw, Server, Settings, Sun, TrendingUp } from "lucide-react";
-import { bulkHistory, getDailyCandles, getDailyScreen, getScreeningRun, getScreeningRuns, getInstruments, getKiteStatus, getReadiness, getTechnicalData, getQuarterlyStatements, getAnnualFundamentals, syncInstruments, type AnnualFundamentals, type BulkHistoryJob, type Candle, type Instrument, type KiteStatus, type ScreenResult, type ScreeningRunSummary, type ServiceStatus, type TechnicalData, type QuarterlyStatement } from "./api";
+import { bulkHistory, getDailyCandles, getDailyScreen, getScreeningRun, getScreeningRuns, getInstruments, getKiteStatus, getReadiness, getTechnicalData, getQuarterlyStatements, getAnnualFundamentals, getNews, getNewsSync, syncNews, explainNews, syncInstruments, type AnnualFundamentals, type BulkHistoryJob, type Candle, type Instrument, type KiteStatus, type NewsItem, type NewsSync, type ScreenResult, type ScreeningRunSummary, type ServiceStatus, type TechnicalData, type QuarterlyStatement } from "./api";
 
-type Page = "overview" | "market-data" | "screener";
+type Page = "overview" | "market-data" | "screener" | "intelligence";
 function pageFromHash(): Page {
   const page = window.location.hash.slice(1);
-  return page === "overview" || page === "screener" || page === "market-data" ? page : "market-data";
+  return page === "overview" || page === "screener" || page === "market-data" || page === "intelligence" ? page : "market-data";
 }
 
 function App() {
@@ -51,7 +51,7 @@ function App() {
     { label: "Stock Screener", icon: BarChart3, page: "screener" as const },
     { label: "Opportunities", icon: TrendingUp },
     { label: "Portfolio", icon: BriefcaseBusiness },
-    { label: "Market Intelligence", icon: Activity },
+    { label: "Market Intelligence", icon: Activity, page: "intelligence" as const },
     { label: "Alerts", icon: Bell },
     { label: "Settings", icon: Settings },
   ];
@@ -78,7 +78,7 @@ function App() {
 
       <main className="main">
         <header className="topbar">
-          <div><span className="eyebrow">WORKSPACE / {page === "market-data" ? "MARKET DATA" : page === "screener" ? "STOCK SCREENER" : "OVERVIEW"}</span><h1>{page === "market-data" ? "Market data" : page === "screener" ? "Stock screener" : "Market intelligence"}</h1></div>
+          <div><span className="eyebrow">WORKSPACE / {page === "market-data" ? "MARKET DATA" : page === "screener" ? "STOCK SCREENER" : page === "intelligence" ? "MARKET INTELLIGENCE" : "OVERVIEW"}</span><h1>{page === "market-data" ? "Market data" : page === "screener" ? "Stock screener" : page === "intelligence" ? "Market intelligence" : "Overview"}</h1></div>
           <div className="topbar-right">
             <button className="theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
               {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />} <span>{theme === "dark" ? "Light" : "Dark"}</span>
@@ -88,7 +88,7 @@ function App() {
           </div>
         </header>
 
-        {page === "market-data" ? <MarketDataPage /> : page === "screener" ? <ScreenerPage /> : <>
+        {page === "market-data" ? <MarketDataPage /> : page === "screener" ? <ScreenerPage /> : page === "intelligence" ? <IntelligencePage /> : <>
         <section className="welcome">
           <div>
             <span className="eyebrow light">MILESTONE 01 · FOUNDATION</span>
@@ -148,6 +148,38 @@ function App() {
       </main>
     </div>
   );
+}
+
+function IntelligencePage() {
+  const [items, setItems] = useState<NewsItem[]>([]);
+  const [lastSync, setLastSync] = useState<NewsSync | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [explanations, setExplanations] = useState<Record<number, string>>({});
+  const [explaining, setExplaining] = useState<number | null>(null);
+  const [explainErrors, setExplainErrors] = useState<Record<number, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  async function load(pageOffset: number) {
+    setLoading(true); setError(null);
+    try { const [news, status] = await Promise.all([getNews(pageOffset), getNewsSync()]); setItems(news); setLastSync(status); }
+    catch (err) { setError(err instanceof Error ? err.message : "Unable to load updates."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { void load(offset); }, [offset]);
+  async function refreshFeed() {
+    setSyncing(true); setError(null);
+    try { await syncNews(); if (offset !== 0) setOffset(0); else await load(0); }
+    catch (err) { setError(err instanceof Error ? err.message : "Could not refresh the feed."); try { setLastSync(await getNewsSync()); } catch { /* Keep the existing status. */ } }
+    finally { setSyncing(false); }
+  }
+  async function explain(id: number, force = false) {
+    setExplaining(id); setExplainErrors((old) => ({ ...old, [id]: "" }));
+    try { const result = await explainNews(id, force); setExplanations((old) => ({ ...old, [id]: result.explanation })); setItems((old) => old.map((item) => item.id === id ? { ...item, explanation: result.explanation, explanation_created_at: result.created_at, explanation_model: result.model } : item)); }
+    catch (err) { setExplainErrors((old) => ({ ...old, [id]: err instanceof Error ? err.message : "Explanation failed." })); }
+    finally { setExplaining(null); }
+  }
+  return <><section className="welcome"><div><span className="eyebrow light">MARKET INTELLIGENCE · SOURCE FEED</span><h2>Regulatory updates in one place.</h2><p>Browse headlines from SEBI’s public RSS feed. These are regulatory updates, not a complete market-news feed.</p></div></section><section className="instrument-panel"><div className="section-heading"><div><h3>SEBI updates</h3><p>{lastSync?.completed_at ? `Last attempt: ${new Date(lastSync.completed_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST · ${lastSync.status}` : "No feed refresh has been run yet."}</p></div><button className="refresh-button primary-button" onClick={() => void refreshFeed()} disabled={syncing}><RefreshCw size={15} className={syncing ? "spin" : ""} />{syncing ? "Refreshing…" : "Refresh SEBI feed"}</button></div><p className="screen-summary">Headlines and dates come from the source. Open the original source or request an AI explanation. New or regenerated explanations send source text to OpenAI and may incur API charges. Saved explanations may become outdated.</p>{error && <div className="error-banner" role="alert">{error}</div>}{loading ? <p className="history-empty">Loading updates…</p> : items.length === 0 ? <p className="history-empty">No updates on this page. Refresh the SEBI feed to import available items.</p> : <div className="news-list">{items.map((item) => <article className="news-item" key={item.id}><span className="news-meta">{item.source} · {item.published_at ? new Date(item.published_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" }) : "Publication date unavailable"}</span><a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>{item.summary && item.summary !== item.title && <p>{item.summary}</p>}<button className="refresh-button" disabled={explaining !== null} onClick={() => void explain(item.id, Boolean(item.explanation))}>{explaining === item.id ? "Explaining…" : item.explanation ? "Regenerate explanation" : "Explain with AI"}</button>{explainErrors[item.id] && <p role="alert">{explainErrors[item.id]}</p>}{(explanations[item.id] || item.explanation) && <div><p><strong>Saved AI explanation · verify against the original source</strong>{item.explanation_created_at && <> · {new Date(item.explanation_created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</>}</p><p style={{ whiteSpace: "pre-wrap" }}>{explanations[item.id] || item.explanation}</p></div>}</article>)}</div>}<div className="news-pagination"><button className="refresh-button" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - 25))}>Previous</button><span>Page {Math.floor(offset / 25) + 1}</span><button className="refresh-button" disabled={items.length < 25 || loading} onClick={() => setOffset(offset + 25)}>Next</button></div></section></>;
 }
 
 function ScreenerPage() {

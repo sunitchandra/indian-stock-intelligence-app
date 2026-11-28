@@ -10,3 +10,4 @@ from app.models.bulk_history import BulkHistoryJob  # noqa: F401
 from app.models.screening_run import ScreeningRun  # noqa: F401
 from app.models.financial_statement import FinancialStatement  # noqa: F401
 from app.models.annual_financials import AnnualFinancials  # noqa: F401
+from app.models.news import NewsItem, NewsSyncRun  # noqa: F401

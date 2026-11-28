@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     quote_refresh_instrument_ids: list[int] = []
     market_calendar_verified_years: list[int] = []
     daily_screen_enabled: bool = False
+    openai_api_key: str | None = None
+    openai_model: str = "gpt-5.4-mini"
 
     model_config = SettingsConfigDict(
         env_file=".env",

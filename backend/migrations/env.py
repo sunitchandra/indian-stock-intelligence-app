@@ -3,7 +3,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 from app.core.config import get_settings
 from app.db.base import Base
-from app.models import AnnualFinancials, BrokerSession, BulkHistoryJob, Candle, DataQualityIssue, FinancialStatement, IngestionRun, Instrument, MarketHoliday, QuoteSnapshot, ScreeningRun, Stock  # noqa: F401
+from app.models import AnnualFinancials, BrokerSession, BulkHistoryJob, Candle, DataQualityIssue, FinancialStatement, IngestionRun, Instrument, MarketHoliday, NewsItem, NewsSyncRun, QuoteSnapshot, ScreeningRun, Stock  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

@@ -1,5 +1,27 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
 
+export type NewsItem = { id: number; source: string; title: string; url: string; summary: string | null; published_at: string | null; fetched_at: string; explanation: string | null; explanation_model: string | null; explanation_created_at: string | null };
+export type NewsSync = { status: string; received: number; created: number; updated: number; skipped: number; completed_at: string | null; error_summary: string | null };
+
+export async function getNews(offset: number): Promise<NewsItem[]> {
+  const response = await fetch(`${API_BASE}/api/v1/news?limit=25&offset=${offset}`);
+  if (!response.ok) throw new Error(`Could not load updates (HTTP ${response.status})`);
+  return ((await response.json()) as { items: NewsItem[] }).items;
+}
+export async function getNewsSync(): Promise<NewsSync | null> {
+  const response = await fetch(`${API_BASE}/api/v1/news/sync-runs?limit=1`);
+  if (!response.ok) throw new Error(`Could not load sync status (HTTP ${response.status})`);
+  return (((await response.json()) as { items: NewsSync[] }).items[0] ?? null);
+}
+export async function syncNews(): Promise<NewsSync> {
+  const response = await fetch(`${API_BASE}/api/v1/news/sync/sebi`, { method: "POST" });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({})) as { detail?: string };
+    throw new Error(payload.detail ?? `SEBI refresh failed (HTTP ${response.status}).`);
+  }
+  return response.json() as Promise<NewsSync>;
+}
+
 export type ServiceStatus = {
   status: string;
   database?: string;
@@ -155,4 +177,13 @@ export async function getInstruments(exchange: "" | "NSE" | "BSE", query: string
   if (!response.ok) throw new Error(`Instrument list returned HTTP ${response.status}`);
   const payload = await response.json() as { items: Instrument[] };
   return payload.items;
+}
+
+export async function explainNews(id: number, force = false): Promise<{ explanation: string; source_url: string; model: string; created_at: string; cached: boolean }> {
+  const response = await fetch(`${API_BASE}/api/v1/news/${id}/explain?force=${force}`, { method: "POST" });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({})) as { detail?: string };
+    throw new Error(payload.detail ?? `Could not explain update (HTTP ${response.status}).`);
+  }
+  return response.json();
 }
