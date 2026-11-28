@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     market_scheduler_enabled: bool = False
     quote_refresh_interval_minutes: int = 15
     quote_refresh_instrument_ids: list[int] = []
+    market_calendar_verified_years: list[int] = []
+    daily_screen_enabled: bool = False
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -28,10 +28,12 @@ def _weekdays_between(start: date, end: date) -> int:
     return sum(1 for offset in range((end - start).days) if (start + timedelta(days=offset)).weekday() < 5)
 
 
-def detect_daily_candle_issues(candles: list[Candle]) -> list[DetectedIssue]:
+def detect_daily_candle_issues(candles: list[Candle], holidays: set[date] | None = None, verified_years: set[int] | None = None) -> list[DetectedIssue]:
     if not candles:
         return [DetectedIssue("no_candles", "error", None, "No daily candles are stored for this instrument.")]
     issues: list[DetectedIssue] = []
+    holidays = holidays or set()
+    verified_years = verified_years or set()
     previous: Candle | None = None
     for candle in candles:
         timestamp = _ist_datetime(candle.timestamp)
@@ -47,7 +49,12 @@ def detect_daily_candle_issues(candles: list[Candle]) -> list[DetectedIssue]:
             if current_date <= previous_date:
                 issues.append(DetectedIssue("non_increasing_timestamp", "error", timestamp, "Daily candle timestamps are not strictly increasing."))
             elif _weekdays_between(previous_date + timedelta(days=1), current_date) > 0:
-                issues.append(DetectedIssue("missing_weekday_candles", "warning", timestamp, f"Possible missing weekday candles between {previous_date.isoformat()} and {current_date.isoformat()}; exchange holidays are not yet excluded."))
+                missing = [previous_date + timedelta(days=n) for n in range(1, (current_date - previous_date).days)
+                           if (previous_date + timedelta(days=n)).weekday() < 5 and previous_date + timedelta(days=n) not in holidays]
+                if missing:
+                    unverified = sorted({day.year for day in missing if day.year not in verified_years})
+                    note = f" Calendar not verified for {', '.join(map(str, unverified))}." if unverified else ""
+                    issues.append(DetectedIssue("missing_weekday_candles", "warning", timestamp, f"Possible missing candles on {len(missing)} weekday(s) between {previous_date.isoformat()} and {current_date.isoformat()}.{note} An instrument may also not have traded."))
         previous = candle
     return issues
 
@@ -61,17 +68,19 @@ def persist_validation_issues(db: Session, instrument_id: int, issues: list[Dete
             DataQualityIssue.status == "open",
         )
     ).all()
-    current_keys = {(issue.issue_type, issue.reference_timestamp) for issue in issues}
+    def key(issue):
+        return (issue.issue_type, _ist_datetime(issue.reference_timestamp) if issue.reference_timestamp else None)
+
+    current_keys = {key(issue) for issue in issues}
     for existing in open_issues:
-        if (existing.issue_type, existing.reference_timestamp) not in current_keys:
+        if key(existing) not in current_keys:
             existing.status = "resolved"
             existing.resolved_at = now
 
-    existing_by_key = {(issue.issue_type, issue.reference_timestamp): issue for issue in open_issues if issue.status == "open"}
+    existing_by_key = {key(issue): issue for issue in open_issues if issue.status == "open"}
     result: list[DataQualityIssue] = []
     for detected in issues:
-        key = (detected.issue_type, detected.reference_timestamp)
-        issue = existing_by_key.get(key)
+        issue = existing_by_key.get(key(detected))
         if issue is None:
             issue = DataQualityIssue(
                 dataset=DAILY_CANDLE_DATASET,
@@ -90,4 +99,6 @@ def persist_validation_issues(db: Session, instrument_id: int, issues: list[Dete
             issue.last_detected_at = now
         result.append(issue)
     db.commit()
+    for issue in result:
+        db.refresh(issue)
     return result

@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Iterable
+import re
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -34,7 +35,9 @@ def parse_candle(row: list[object]) -> dict[str, object] | None:
     if len(row) < 6:
         return None
     try:
-        timestamp = datetime.fromisoformat(str(row[0]).replace("Z", "+00:00"))
+        raw_timestamp = str(row[0]).replace("Z", "+00:00")
+        raw_timestamp = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", raw_timestamp)
+        timestamp = datetime.fromisoformat(raw_timestamp)
         if timestamp.tzinfo is None:
             timestamp = timestamp.replace(tzinfo=IST)
         else:

@@ -6,8 +6,14 @@ from sqlalchemy.orm import sessionmaker
 from app.db.base import Base
 from app.models.candle import Candle
 from app.models.instrument import Instrument
-from app.services.historical import date_chunks, upsert_daily_candles
+from app.services.historical import date_chunks, parse_candle, upsert_daily_candles
 from app.services.kite import IST
+
+
+def test_parse_kite_timestamp_without_colon_in_offset():
+    result = parse_candle(["2026-11-02T00:00:00+0530", 100, 110, 95, 105, 1000])
+    assert result is not None
+    assert result["timestamp"].utcoffset().total_seconds() == 19800
 
 
 def test_daily_candle_sync_validates_and_upserts():

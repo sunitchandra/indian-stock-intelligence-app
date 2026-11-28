@@ -120,3 +120,7 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/historical/daily/1
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/historical/ingestion-runs?instrument_id=1
 
 
+Check the connection:
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/kite/verify"
+
+

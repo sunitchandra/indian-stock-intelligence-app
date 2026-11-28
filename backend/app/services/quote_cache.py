@@ -31,10 +31,16 @@ class QuoteCache:
         client = self._client()
         if not client:
             return None
-        value = client.get(self._key(instrument_id))
-        return json.loads(value) if value else None
+        try:
+            value = client.get(self._key(instrument_id))
+            return json.loads(value) if value else None
+        except Exception:
+            return None
 
     def set(self, instrument_id: int, quote: dict[str, Any]) -> None:
         client = self._client()
         if client:
-            client.set(self._key(instrument_id), json.dumps(quote), ex=self.ttl)
+            try:
+                client.set(self._key(instrument_id), json.dumps(quote), ex=self.ttl)
+            except Exception:
+                pass

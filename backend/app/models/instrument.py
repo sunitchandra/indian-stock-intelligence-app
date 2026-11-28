@@ -26,6 +26,9 @@ class Instrument(Base):
     tick_size: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
     lot_size: Mapped[int] = mapped_column(Integer, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+    security_class: Mapped[str] = mapped_column(String(24), default="unknown", nullable=False, server_default="unknown")
+    classification_source: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    classified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

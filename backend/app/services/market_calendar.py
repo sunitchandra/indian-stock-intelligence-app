@@ -10,7 +10,10 @@ from app.services.kite import IST
 
 def session_times(settings: Settings) -> tuple[time, time]:
     try:
-        return time.fromisoformat(settings.market_open_time), time.fromisoformat(settings.market_close_time)
+        opening, closing = time.fromisoformat(settings.market_open_time), time.fromisoformat(settings.market_close_time)
+        if opening.tzinfo or closing.tzinfo or opening >= closing:
+            raise ValueError("Invalid session boundaries")
+        return opening, closing
     except ValueError as exc:
         raise ValueError("MARKET_OPEN_TIME and MARKET_CLOSE_TIME must use HH:MM format.") from exc
 
@@ -28,9 +31,12 @@ def market_status(db: Session, settings: Settings, exchange: str = "NSE", now: d
         )
     )
     weekday = current.weekday() < 5
-    is_open = weekday and holiday is None and open_time <= current.time() < close_time
+    verified = current.year in settings.market_calendar_verified_years
+    is_open = verified and weekday and holiday is None and open_time <= current.time() < close_time
     if holiday:
         reason = f"holiday: {holiday.name}"
+    elif not verified:
+        reason = "holiday calendar not verified for this year"
     elif not weekday:
         reason = "weekend"
     elif current.time() < open_time:
@@ -44,6 +50,7 @@ def market_status(db: Session, settings: Settings, exchange: str = "NSE", now: d
         "checked_at": current,
         "is_open": is_open,
         "reason": reason,
+        "calendar_verified": verified,
         "session_open": open_time.isoformat(timespec="minutes"),
         "session_close": close_time.isoformat(timespec="minutes"),
     }

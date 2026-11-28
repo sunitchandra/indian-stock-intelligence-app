@@ -6,6 +6,8 @@ from app.db.session import get_db
 from app.models.candle import Candle
 from app.models.data_quality_issue import DataQualityIssue
 from app.models.instrument import Instrument
+from app.models.market_holiday import MarketHoliday
+from app.core.config import get_settings
 from app.services.data_quality import detect_daily_candle_issues, persist_validation_issues
 
 router = APIRouter(prefix="/data-quality", tags=["data-quality"])
@@ -13,16 +15,20 @@ router = APIRouter(prefix="/data-quality", tags=["data-quality"])
 
 @router.post("/daily/{instrument_id}/validate")
 def validate_daily_candles(instrument_id: int, db: Session = Depends(get_db)):
-    if not db.get(Instrument, instrument_id):
+    instrument = db.get(Instrument, instrument_id)
+    if not instrument:
         raise HTTPException(status_code=404, detail="Instrument not found.")
     candles = db.scalars(
         select(Candle)
         .where(Candle.instrument_id == instrument_id, Candle.interval == "day")
         .order_by(Candle.timestamp)
     ).all()
-    detected = detect_daily_candle_issues(candles)
+    holidays = set(db.scalars(select(MarketHoliday.holiday_date).where(MarketHoliday.exchange.in_([instrument.exchange, "BOTH"])) ))
+    verified_years = set(get_settings().market_calendar_verified_years)
+    detected = detect_daily_candle_issues(candles, holidays, verified_years)
     issues = persist_validation_issues(db, instrument_id, detected)
-    return {"instrument_id": instrument_id, "candles_checked": len(candles), "open_issues": issues}
+    years = sorted({_date.year for candle in candles for _date in [candle.timestamp.date()]})
+    return {"instrument_id": instrument_id, "candles_checked": len(candles), "unverified_calendar_years": [year for year in years if year not in verified_years], "open_issues": issues}
 
 
 @router.get("/issues")

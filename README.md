@@ -207,6 +207,65 @@ timestamps, invalid OHLC relationships, and invalid numeric values. List finding
 with `GET /api/v1/data-quality/issues?instrument_id=1`. Weekday gaps are warnings
 until the exchange holiday calendar is added in Step 2.6.
 
+## Market calendar and scheduler
+
+Install dependencies and run `alembic upgrade head`. The scheduler is disabled by
+default. Add holidays via `POST /api/v1/market-calendar/holidays` with JSON fields
+`exchange` (NSE, BSE, or BOTH), `holiday_date` (YYYY-MM-DD), and `name`. Check the
+official lists for both exchanges, then set `MARKET_CALENDAR_VERIFIED_YEARS=[2026]`
+in `backend/.env`. The calendar otherwise stays closed. Special sessions are not
+automatically supported; review exchange notices before enabling the scheduler.
+
+Set `MARKET_SCHEDULER_ENABLED=true` and `QUOTE_REFRESH_INSTRUMENT_IDS=[1,2]` only
+after checking the calendar and Kite data entitlement. Restart one backend process;
+each process starts its own scheduler. Check `/api/v1/market-calendar/status` and
+backend logs. The default session is 09:15–15:30 IST and refresh interval 15 minutes.
+
+## Equity screening (Milestone 3)
+
+Open **Stock Screener** in the dashboard. A screen uses classified ordinary
+equities with at least 21 stored daily candles; it ignores today's potentially
+incomplete candle. Price, estimated turnover, average volume, and unusual-volume
+thresholds are user-controlled research filters, not recommendations. Each run
+stores its settings and all matching results; the page can reopen saved runs.
+
+NSE classifications can be refreshed with `python -m scripts.classify_nse` and
+reviewed NSE equity/ETF CSV snapshots. `python -m scripts.classify_bse` downloads
+and reconciles the public BSE security master. These conservative classifications
+are snapshots and need periodic review, especially after symbol or listing changes.
+Unknown and unmatched instruments are excluded. Historical data, classification,
+and exchange-calendar coverage are not yet complete.
+
+Optional automated screening runs at 18:00 IST when `DAILY_SCREEN_ENABLED=true`.
+It requires verified calendars for both exchanges and runs only after normal market
+close. Keep this disabled until the market-calendar special-session handling and
+daily data ingestion have been verified. Run a single backend process when enabling
+in-process scheduling. The scheduled defaults are exploratory, not trading rules.
+
+## Quarterly fundamentals
+
+The history modal displays source-attributed quarterly revenue, net profit, EPS,
+and year-over-year revenue/profit changes. Data is not yet imported automatically.
+Records can be added via `POST /api/v1/fundamentals/quarterly/{instrument_id}`
+in the API documentation, with a publication date, filing URL, and statement basis.
+Enter individual-quarter figures in INR crore (EPS in INR per share), not annual
+or cumulative year-to-date figures. Consolidated and standalone are kept separate.
+YoY growth is calculated only where the same prior-year quarter is available and
+its value is positive; missing or non-positive baselines show as unavailable.
+
+## Annual valuation and financial health
+
+`POST /api/v1/fundamentals/annual/{instrument_id}` accepts source-attributed annual
+inputs and rejects a duplicate period/basis. `GET` on the same URL returns the
+most recently published statement and the latest eligible completed daily close.
+Price / annual basic EPS uses that annual EPS (not a trailing-twelve-month EPS).
+ROE uses owners' profit and average opening/closing owners' equity; ROCE uses
+annual EBIT and supplied period-end capital employed. Debt/equity uses supplied
+total debt and owners' equity. Operating cash less capex follows the source's
+specified capex convention and is not necessarily comparable to other free-cash-flow
+definitions. Missing inputs and non-positive denominators remain unavailable.
+Data sources, statement periods and prices must be reviewed before use.
+
 ## Notes
 - Never commit `.env`, API keys, Zerodha tokens, or passwords.
 - This milestone contains no broker integration and makes no trading recommendations.

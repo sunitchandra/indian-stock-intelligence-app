@@ -78,13 +78,15 @@ def sync_daily_history(
                 rejected=totals.rejected + result.rejected,
             )
     except Exception as exc:
+        db.rollback()
+        run = db.get(IngestionRun, run.id)
         run.status = "failed"
         run.error_summary = str(exc)[:1000]
         run.completed_at = datetime.now(IST)
         db.commit()
         raise HTTPException(status_code=502, detail="Historical candle sync failed. See ingestion run for details.") from exc
 
-    run.status = "completed" if totals.rejected == 0 else "completed_with_rejections"
+    run.status = "completed" if totals.rejected == 0 else "partial"
     run.candles_received = totals.received
     run.candles_created = totals.created
     run.candles_updated = totals.updated

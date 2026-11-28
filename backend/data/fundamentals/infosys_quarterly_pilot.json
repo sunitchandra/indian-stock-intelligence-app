@@ -1,0 +1,31 @@
+{
+  "exchange": "NSE",
+  "tradingsymbol": "INFY",
+  "metric_definitions": {
+    "revenue_crore": "Revenue from operations, INR crore",
+    "net_profit_crore": "Profit attributable to owners of the company, INR crore",
+    "eps_rupees": "Basic earnings per share, INR per share, not annualized"
+  },
+  "records": [
+    {
+      "period_end": "2025-09-30",
+      "published_date": "2025-10-16",
+      "statement_basis": "consolidated",
+      "revenue_crore": "44490",
+      "net_profit_crore": "7364",
+      "eps_rupees": "17.76",
+      "source_name": "Infosys Q2 FY26 audited consolidated results: owners' profit; basic EPS",
+      "source_url": "https://www.infosys.com/investors/reports-filings/quarterly-results/2025-2026/q2/documents/q2-and-h1-fy26-financial-results-auditorsreports.pdf"
+    },
+    {
+      "period_end": "2026-09-30",
+      "published_date": "2026-10-23",
+      "statement_basis": "consolidated",
+      "revenue_crore": "49244",
+      "net_profit_crore": "7823",
+      "eps_rupees": "19.32",
+      "source_name": "Infosys Q2 FY27 audited consolidated results: owners' profit; basic EPS",
+      "source_url": "https://www.infosys.com/investors/documents/exchange-filings/2026/outcome-board-meeting23oct2026.pdf"
+    }
+  ]
+}
