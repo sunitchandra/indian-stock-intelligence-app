@@ -1,0 +1,122 @@
+python --version
+py --list
+node --version
+npm --version
+psql --version
+
+
+CREATE USER stock_app
+WITH PASSWORD 'admin123';
+
+CREATE DATABASE stock_intelligence
+OWNER stock_app;
+
+
+Host: localhost
+Port: 5432
+Database: stock_intelligence
+Username: stock_app
+Password: admin123
+
+
+cd C:\Projects\indian-stock-intelligence
+
+cd backend
+
+py -3.12 -m venv .venv
+
+.\.venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip
+
+pip install -r requirements.txt
+
+Copy-Item .env.example .env
+
+
+Open backend/.env and update:
+
+APP_NAME=Indian Stock Intelligence API
+APP_ENV=development
+API_V1_PREFIX=/api/v1
+
+DATABASE_URL=postgresql+psycopg://stock_app:YOUR_PASSWORD@localhost:5432/stock_intelligence
+
+CORS_ORIGINS=["http://localhost:5173", "http://127.0.0.1:5173"]
+
+LOG_LEVEL=INFO
+
+From the backend directory, with the virtual environment activated:
+alembic upgrade head
+
+
+This creates the initial stocks table
+
+
+
+SELECT * FROM stocks;
+
+start the application:
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+Open these URLs:
+URL	Purpose
+http://127.0.0.1:8000	API information
+http://127.0.0.1:8000/docs	Swagger API documentation
+http://127.0.0.1:8000/health	Backend health
+http://127.0.0.1:8000/health/ready	Backend + database health
+
+
+cd C:\Projects\indian-stock-intelligence\frontend
+
+npm install
+
+Copy-Item .env.example .env
+
+npm run dev
+
+
+
+
+
+GIT:
+...or create a new repository on the command line
+echo "# indian-stock-intelligence-app" >> README.md
+git init
+git add README.md
+git commit -m "first commit"
+git branch -M main
+git remote add origin https://github.com/sunitchandra/indian-stock-intelligence-app.git
+git push -u origin main
+
+...or push an existing repository from the command line
+git remote add origin https://github.com/sunitchandra/indian-stock-intelligence-app.git
+git branch -M main
+git push -u origin main
+
+
+
+
+
+alembic upgrade head
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+Open http://127.0.0.1:8000/api/v1/kite/login, 
+complete the Zerodha login, then confirm at http://127.0.0.1:8000/api/v1/kite/status
+
+
+With the backend running and your Kite session active, trigger the first import:
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/v1/instruments/sync
+Then check results:
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/instruments?exchange=NSE&query=INFY
+
+
+
+Then open http://127.0.0.1:5173, use Market Data, and click Sync instruments.
+
+To import five years of daily candles for an instrument ID shown in that page:
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/v1/historical/daily/1/sync
+Replace 1 with the instrument ID. Review stored candles and runs with:
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/historical/daily/1
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/historical/ingestion-runs?instrument_id=1
+
+

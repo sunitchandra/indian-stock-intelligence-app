@@ -144,6 +144,33 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 Kite access tokens expire at 06:00 IST; repeat the browser login on each trading
 day before using authenticated data operations.
 
+## 8. Instrument master sync (Milestone 2)
+
+After completing Kite authentication, run `alembic upgrade head`, then issue a
+`POST` request to `http://127.0.0.1:8000/api/v1/instruments/sync`. This downloads
+Kite's current instrument master and imports only NSE/BSE cash-equity records.
+The operation is idempotent: it updates existing records by the stable
+`exchange + tradingsymbol` key and marks records absent from a later dump inactive.
+
+Browse the imported universe at `GET /api/v1/instruments`, or search with, for
+example, `GET /api/v1/instruments?exchange=NSE&query=INFY`.
+
+## 9. Historical daily OHLCV (Milestone 2)
+
+Apply the latest migrations, then import a selected instrument's last five years
+of daily candles (the default initial backfill):
+
+```powershell
+alembic upgrade head
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/v1/historical/daily/1/sync
+```
+
+Replace `1` with an instrument ID from the Market Data page or instrument API. On
+later runs the endpoint starts one day after the latest stored candle. Use
+`from_date` and `to_date` query parameters for a specific repair/backfill range.
+Every run is retained at `GET /api/v1/historical/ingestion-runs`; invalid candles
+are rejected and counted rather than stored.
+
 ## Notes
 - Never commit `.env`, API keys, Zerodha tokens, or passwords.
 - This milestone contains no broker integration and makes no trading recommendations.
