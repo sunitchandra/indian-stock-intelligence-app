@@ -1,0 +1,150 @@
+# Indian Stock Intelligence
+
+Milestone 1 starter: FastAPI + PostgreSQL + React/Vite.
+
+## Prerequisites
+- Python 3.12+
+- Node.js LTS (20+ recommended)
+- PostgreSQL running locally
+- VS Code
+- Optional: Docker Desktop (Redis only)
+
+## 1. PostgreSQL
+Create a database and user using pgAdmin or `psql`:
+
+```sql
+CREATE USER stock_app WITH PASSWORD 'change_this_password';
+CREATE DATABASE stock_intelligence OWNER stock_app;
+```
+
+If the user already exists, use `ALTER USER stock_app WITH PASSWORD 'change_this_password';`.
+
+## 2. Backend (PowerShell)
+Open PowerShell in the project root:
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Edit `backend/.env` and set your PostgreSQL connection string.
+
+Example:
+`DATABASE_URL=postgresql+psycopg://stock_app:change_this_password@localhost:5432/stock_intelligence`
+
+Run migrations:
+
+```powershell
+alembic upgrade head
+```
+
+Start the API:
+
+```powershell
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Verify:
+- http://127.0.0.1:8000/health
+- http://127.0.0.1:8000/health/ready
+- http://127.0.0.1:8000/docs
+
+`/health` checks that the API process is alive. `/health/ready` also checks PostgreSQL.
+
+If PowerShell blocks activation for this terminal only:
+`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`
+
+## 3. Frontend (new PowerShell terminal)
+From the project root:
+
+```powershell
+cd frontend
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
+
+Open http://127.0.0.1:5173
+
+## 4. Optional Redis
+From the project root:
+
+```powershell
+docker compose -f infrastructure/docker-compose.yml up -d
+```
+
+Redis is optional in Milestone 1. The API does not depend on it yet.
+
+## 5. VS Code
+Open the project root:
+
+```powershell
+code .
+```
+
+Recommended extensions:
+- Python (Microsoft)
+- Pylance (Microsoft)
+- ESLint
+- Prettier
+- PostgreSQL (optional)
+
+Select interpreter:
+`backend\.venv\Scripts\python.exe`
+
+## 6. Useful commands
+
+Backend tests:
+```powershell
+cd backend
+pytest
+```
+
+Create a new migration after changing SQLAlchemy models:
+```powershell
+alembic revision --autogenerate -m "describe change"
+alembic upgrade head
+```
+
+Frontend production build:
+```powershell
+cd frontend
+npm run build
+```
+
+## 7. Kite Connect authentication (Milestone 2)
+
+1. In the Kite developer console, register this local redirect URL:
+   `http://127.0.0.1:8000/api/v1/kite/callback`
+2. Add the following values to `backend/.env` (never commit this file):
+
+```dotenv
+KITE_API_KEY=your_api_key
+KITE_API_SECRET=your_api_secret
+KITE_REDIRECT_URL=http://127.0.0.1:8000/api/v1/kite/callback
+KITE_TOKEN_ENCRYPTION_KEY=your_fernet_key
+```
+
+Generate the Fernet key once, then keep it private and stable (changing it makes
+previously stored tokens unreadable):
+
+```powershell
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+3. Apply migrations: `alembic upgrade head`.
+4. Start the backend and open `http://127.0.0.1:8000/api/v1/kite/login` in a browser.
+5. Complete the Zerodha login. The callback verifies the profile and stores only an
+   encrypted access token in PostgreSQL. Check `GET /api/v1/kite/status` afterwards.
+
+Kite access tokens expire at 06:00 IST; repeat the browser login on each trading
+day before using authenticated data operations.
+
+## Notes
+- Never commit `.env`, API keys, Zerodha tokens, or passwords.
+- This milestone contains no broker integration and makes no trading recommendations.
+- Keep PostgreSQL credentials local and use a dedicated least-privilege application user.
